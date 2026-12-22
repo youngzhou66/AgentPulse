@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env*
+*.db*
+*.sqlite*
+*.log
+*.jsonl
+*.pb
+*.png
+*.jpg
+*.exe
+*.zip
+*.local.*
+.DS_Store
+.vscode/
+.idea/

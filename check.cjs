@@ -1,0 +1,184 @@
+const { fresh, ag, cod, parse, snapshot } = require("./server.cjs");
+const assert = require("node:assert/strict"),
+  fs = require("node:fs"),
+  path = require("node:path"),
+  os = require("node:os");
+const root = fresh("test", "Antigravity");
+ag(root, {
+  type: "GENERIC",
+  content: 'Created the following subagent:\n{"conversationId": "ab-123"}',
+});
+ag(root, {
+  type: "GENERIC",
+  content: "background task with task id: ab-123/task-3",
+});
+ag(root, { type: "GENERIC", content: 'Task "ab-123/task-3" cancelled.' });
+ag(root, {
+  type: "PLANNER_RESPONSE",
+  model: "a",
+  input_tokens: 10,
+  cache_read_tokens: 2,
+  output_tokens: 3,
+  status: "CANCELED",
+});
+assert.deepEqual(root.children, ["ab-123"]);
+assert.deepEqual(root.events[0].slice(2), [10, 2, 3]);
+assert.equal(root.state, "已取消");
+assert.equal(root.tasks["task-3"].state, "已取消");
+const c = fresh("test", "Codex");
+cod(c, {
+  type: "session_meta",
+  payload: {
+    source: { subagent: { thread_spawn: { parent_thread_id: "root" } } },
+  },
+});
+assert.equal(c.parent, "root");
+for (let n of [20, 20, 35])
+  cod(c, {
+    type: "event_msg",
+    payload: {
+      type: "token_count",
+      info: {
+        total_token_usage: {
+          input_tokens: n,
+          cached_input_tokens: 10,
+          output_tokens: 4,
+        },
+      },
+    },
+  });
+assert.deepEqual(
+  c.fallback.map((x) => x.slice(2)),
+  [
+    [10, 10, 4],
+    [15, 0, 0],
+  ],
+);
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "monitor-")),
+  file = path.join(temp, "test.jsonl");
+try {
+  const line = JSON.stringify({
+    type: "token_usage_record",
+    payload: {
+      response_id: "one",
+      model: "m",
+      usage: {
+        input_tokens: 20,
+        cached_input_tokens: 17,
+        output_tokens: 6,
+        reasoning_output_tokens: 3,
+      },
+    },
+  });
+  fs.writeFileSync(file, line.slice(0, 25));
+  assert.equal(parse(file, "Codex").events.length, 0);
+  fs.appendFileSync(file, line.slice(25) + "\n" + line + "\n");
+  assert.deepEqual(parse(file, "Codex").events, [[0, "m", 3, 17, 6]]);
+  fs.appendFileSync(file, line.replace('"one"', '"two"') + "\n");
+  assert.equal(parse(file, "Codex").events.length, 2);
+  fs.writeFileSync(file, "");
+  assert.equal(parse(file, "Codex").events.length, 0);
+} finally {
+  fs.unlinkSync(file);
+  fs.rmdirSync(temp);
+}
+const { all, warnings } = snapshot();
+console.log("Parser checks passed.", all.length, "sessions", warnings);
+const dir = path.join(os.homedir(), ".codex", "sessions");
+let verified = 0;
+if (fs.existsSync(dir))
+  for (const f of fs
+    .readdirSync(dir, { recursive: true })
+    .filter(
+      (f) => path.basename(f).startsWith("rollout-") && f.endsWith(".jsonl"),
+    )) {
+    const file = path.join(dir, f),
+      before = fs.statSync(file);
+    const last = fs
+      .readFileSync(file, "utf8")
+      .trim()
+      .split("\n")
+      .reverse()
+      .find(
+        (x) =>
+          x.includes('"token_usage_record"') &&
+          x.includes('"thread_token_usage"'),
+      );
+    if (!last) continue;
+    const expected = JSON.parse(last).payload.thread_token_usage?.total_tokens;
+    const actual = parse(file, "Codex").events.reduce(
+      (n, e) => n + e[2] + e[3] + e[4],
+      0,
+    );
+    if (before.size === fs.statSync(file).size && expected != null) {
+      assert.equal(actual, expected);
+      verified++;
+    }
+  }
+console.log("Codex thread totals matched:", verified);
+const quota = require("./quota.cjs");
+const sample = {
+  limit_id: "codex",
+  primary: { used_percent: 0, window_minutes: 300, resets_at: 100 },
+  secondary: { used_percent: 25, window_minutes: 10080, resets_at: 300 },
+};
+const limits = quota.codexLimits(sample, 1);
+assert.equal(limits[0].used, 0);
+assert.equal(limits[1].reset, 300000);
+assert.deepEqual(quota.codexLimits(null, 1), []);
+const pools = quota.latest([
+  { app: "Codex", limits: quota.codexLimits(sample, 2) },
+  { app: "Codex", limits },
+]);
+assert.equal(pools.length, 2);
+assert.equal(pools[0].at, 2);
+const mock = {
+  status: "SUCCESS",
+  command: {
+    name: "usage",
+    data: {
+      groups: [
+        {
+          name: "Shared",
+          buckets: [
+            {
+              window: "5h",
+              remaining_fraction: 0.25,
+              reset_time: "2026-01-01T01:00:00Z",
+            },
+            {
+              window: "weekly",
+              remaining_fraction: 0,
+              reset_time: "2026-01-05T01:00:00Z",
+            },
+            { window: "count", reset_time: "2026-01-05T01:00:00Z" },
+          ],
+        },
+      ],
+    },
+  },
+};
+assert.deepEqual(
+  quota.googleRows(mock, 1).map((v) => v.used),
+  [75, 100],
+);
+assert.deepEqual(quota.googleRows({}, 1), []);
+console.log("Quota checks passed");
+const snap = {
+  source: "A",
+  pool: "P",
+  window: "5h",
+  reset: 200,
+  used: 15,
+  at: 1,
+};
+assert.deepEqual(
+  quota
+    .compact(
+      [snap, { ...snap, at: 2, used: 20 }, { ...snap, at: 3, reset: 300 }],
+      10,
+    )
+    .map((r) => r.at),
+  [2, 3],
+);
+assert.equal(quota.compact([snap], 91 * 86400000).length, 0);

@@ -1,0 +1,1128 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>AgentPulse · 本地用量</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f5f6fa;
+      color: #1b253b;
+      font:
+        14px/1.5 "Segoe UI",
+        "Microsoft YaHei",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    header {
+      background: white;
+      border-bottom: 1px solid #e4e7ef;
+    }
+    main,
+    .top {
+      width: min(1480px, 95%);
+      margin: auto;
+    }
+    .top,
+    .row,
+    .bar,
+    .line,
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .top {
+      height: 68px;
+    }
+    .logo {
+      background: #5346e5;
+      border-radius: 11px;
+      padding: 6px;
+      width: 36px;
+      color: white;
+    }
+    strong {
+      font-size: 19px;
+      letter-spacing: -0.5px;
+    }
+    .muted,
+    small,
+    footer {
+      color: #66738a;
+      font-size: 12px;
+    }
+    .push {
+      margin-left: auto;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      border: 1px solid #dfe3ec;
+      background: white;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+    }
+    button:hover,
+    select:hover {
+      border-color: #9a97ee;
+    }
+    input {
+      cursor: text;
+      width: 210px;
+    }
+    h1 {
+      font-size: 24px;
+      margin: 0;
+    }
+    h2 {
+      font-size: 16px;
+      margin: 0;
+    }
+    p {
+      margin: 4px 0;
+    }
+    .bar {
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin: 22px 0 16px;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .card,
+    section,
+    aside {
+      background: white;
+      border: 1px solid #e1e5ee;
+      border-radius: 14px;
+      box-shadow: 0 2px 4px #202e5804;
+    }
+    .card {
+      padding: 16px 19px;
+      position: relative;
+      overflow: hidden;
+    }
+    .big {
+      font-size: 29px;
+      font-weight: 650;
+      letter-spacing: -0.9px;
+      line-height: 1.5;
+    }
+    .card svg {
+      width: 32%;
+      position: absolute;
+      right: 14px;
+      bottom: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(385px, 1fr);
+      gap: 16px;
+      align-items: start;
+      margin: 18px 0;
+    }
+    section,
+    aside {
+      min-width: 0;
+      overflow: hidden;
+    }
+    .tabs {
+      padding: 15px;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .tabs button {
+      border-color: transparent;
+      font-weight: 600;
+    }
+    .tabs .on {
+      background: #efefff;
+      color: #4e43d1;
+    }
+    .list {
+      max-height: calc(100vh - 378px);
+      min-height: 330px;
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+    .line {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr 77px 82px;
+      padding: 13px 17px;
+      border: 0;
+      border-top: 1px solid #eef0f5;
+      width: 100%;
+      text-align: left;
+      border-radius: 0;
+    }
+    .line:hover {
+      background: #fafaff;
+      border-color: #eef0f5;
+    }
+    .head {
+      background: #f8f9fc;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding-block: 9px;
+      font-size: 12px;
+      color: #67748a;
+    }
+    .selected,
+    .selected:hover {
+      background: #f1f2ff;
+      box-shadow: inset 3px 0 #5954e7;
+    }
+    .cut {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      display: block;
+      min-width: 0;
+    }
+    .line b {
+      font-weight: 600;
+    }
+    .right {
+      text-align: right;
+    }
+    .status,
+    .tag {
+      font-size: 12px;
+      display: inline-block;
+      background: #f0f3f8;
+      color: #606c81;
+      border-radius: 6px;
+      padding: 3px 7px;
+      white-space: nowrap;
+      width: fit-content;
+    }
+    .green {
+      color: #057e60;
+      background: #e1f8ee;
+    }
+    .red {
+      background: #fff0ee;
+      color: #bc4944;
+    }
+    .amber {
+      background: #fff5dc;
+      color: #926014;
+    }
+    .ag {
+      color: #524bd8;
+    }
+    .cx {
+      color: #087d75;
+    }
+    .meter {
+      height: 8px;
+      background: #edf0f7;
+      border-radius: 6px;
+      display: flex;
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .meter i {
+      display: block;
+    }
+    .part {
+      padding: 16px 19px;
+      border-bottom: 1px solid #eceef4;
+    }
+    .part:last-child {
+      border: 0;
+    }
+    .part .row {
+      margin: 7px 0;
+      min-width: 0;
+    }
+    .part .row > * {
+      min-width: 0;
+    }
+    .title {
+      font-weight: 600;
+      font-size: 16px;
+      margin: 11px 0 6px;
+      overflow-wrap: anywhere;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      font-size: 15px;
+      gap: 6px;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 3px;
+      margin-right: 5px;
+    }
+    .task {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      padding: 9px 0;
+      border: 0;
+      border-bottom: 1px dashed #e7eaf1;
+      border-radius: 0;
+      font-size: 13px;
+      text-align: left;
+    }
+    .task:hover {
+      color: #5146e5;
+    }
+    .empty {
+      padding: 28px;
+      text-align: center;
+      color: #657189;
+    }
+    .log {
+      max-height: 196px;
+      overflow: auto;
+      font-size: 12px;
+    }
+    .log .row {
+      gap: 6px;
+    }
+    .log b {
+      font-weight: 500;
+    }
+    footer {
+      padding-bottom: 22px;
+    }
+    details {
+      margin-top: 10px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    #warn {
+      color: #b64639;
+    }
+    .small {
+      font-size: 12px;
+      padding: 4px 8px;
+    }
+    .tracker {
+      width: 100%;
+      font-size: 12px;
+      color: #69758a;
+    }
+    .tracker div {
+      display: flex;
+      justify-content: space-between;
+    }
+    .tracker svg {
+      display: block;
+      width: 100%;
+      height: 58px;
+      margin-top: 8px;
+    }
+    #live {
+      font-size: 12px;
+    }
+    .top .muted {
+      border-left: 1px solid #ddd;
+      padding-left: 12px;
+    }
+    @media (max-width: 1080px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .list {
+        max-height: 420px;
+      }
+      .card svg {
+        display: none;
+      }
+      .big {
+        font-size: 24px;
+      }
+      .cards {
+        gap: 8px;
+      }
+      .card {
+        padding: 12px;
+      }
+    }
+    @media (max-width: 680px) {
+      .cards {
+        grid-template-columns: 1fr 1fr;
+      }
+      .top .muted,
+      .headmodel,
+      #stamp {
+        display: none;
+      }
+      .line {
+        grid-template-columns: 1fr 65px 70px;
+        padding: 10px;
+      }
+      .top {
+        gap: 6px;
+      }
+      .top strong {
+        font-size: 16px;
+      }
+      .tabs input {
+        width: 100%;
+      }
+      .tabs {
+        padding: 9px;
+      }
+      .bar {
+        margin: 13px 0;
+      }
+      .grid {
+        margin-top: 10px;
+      }
+      .stats {
+        font-size: 13px;
+      }
+      .card small {
+        font-size: 11px;
+      }
+      .big {
+        font-size: 22px;
+      }
+      .top button {
+        padding: 6px;
+      }
+      .logo {
+        width: 29px;
+      }
+      .tabs button {
+        padding: 6px;
+      }
+      .part {
+        padding: 14px;
+      }
+    }
+    .top #live {
+      margin-left: auto;
+    }
+    .top .status {
+      flex-shrink: 0;
+    }
+    .line .headmodel {
+      font-size: 12px;
+    }
+    .headmodel:first-letter {
+      text-transform: uppercase;
+    }
+    .line .headmodel small {
+      margin-top: 3px;
+    }
+    .list {
+      scrollbar-gutter: stable;
+    }
+    .task .status {
+      min-width: max-content;
+    }
+
+    #quotas {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .quota {
+      padding: 14px 18px;
+    }
+    .quota .meter {
+      margin: 6px 0;
+      height: 5px;
+    }
+    .quota .row {
+      margin-top: 7px;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+    }
+    .quota b {
+      font-size: 13px;
+    }
+    .quota small {
+      font-size: 11px;
+    }
+    .quota .row:first-child {
+      margin: 0 0 10px;
+    }
+
+    .history {
+      margin-top: 14px;
+      padding: 12px 18px;
+      background: white;
+      border: 1px solid #e1e5ee;
+      border-radius: 14px;
+    }
+    .history summary {
+      font-weight: 600;
+    }
+    .scroll {
+      overflow: auto;
+      max-height: 285px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      text-align: right;
+      border-bottom: 1px solid #eee;
+      padding: 8px;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f6f7fb;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    .history .row {
+      margin: 10px 0;
+      flex-wrap: wrap;
+    }
+    .history select {
+      max-width: 100%;
+    }
+  </style>
+  <header>
+    <div class="top">
+      <svg
+        class="logo"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M2 13h4l3-9 5 16 3-11 2 4h3" /></svg
+      ><strong>AgentPulse</strong><span class="muted">本地用量监控</span
+      ><span class="push green status" id="live">连接中</span
+      ><small id="stamp"></small><button id="pause">暂停刷新</button>
+    </div>
+  </header>
+  <main>
+    <div class="bar">
+      <h1>用量概览</h1>
+      <div class="row">
+        <small>统计范围</small
+        ><select id="range">
+          <option value="0">全部记录</option>
+          <option value="1">今天</option>
+          <option value="24">近 24 小时</option>
+          <option value="168">近 7 天</option>
+        </select>
+      </div>
+    </div>
+    <div id="warn"></div>
+    <div class="cards" id="cards"></div>
+    <div id="quotas"></div>
+
+    <details class="history" id="past">
+      <summary>历史统计　<small>每日用量 · 订阅额度变化</small></summary>
+      <div class="row">
+        <select id="platform" aria-label="历史来源"></select
+        ><select id="metric" aria-label="历史指标">
+          <option value="usage">每日 Token</option>
+          <option value="quota">额度快照</option></select
+        ><select id="scope" aria-label="模型或额度池"></select>
+      </div>
+      <div id="historyNote" class="muted"></div>
+      <div class="scroll"><table id="daily"></table></div>
+    </details>
+    <div class="grid">
+      <section>
+        <div class="tabs" id="tabs">
+          <button data-app="" class="on">全部会话</button
+          ><button data-app="Antigravity">Antigravity</button
+          ><button data-app="Codex">Codex</button
+          ><input
+            class="push"
+            id="query"
+            placeholder="搜索会话、模型或 ID"
+            aria-label="搜索"
+          /><select id="filter" aria-label="状态">
+            <option value="">全部状态</option>
+            <option>进行中</option>
+            <option>等待中</option>
+            <option>已结束</option>
+            <option>已取消</option>
+            <option>失败</option>
+            <option>待确认</option>
+            <option>子会话</option>
+          </select>
+        </div>
+        <div class="list" id="list"></div>
+      </section>
+      <aside id="detail"></aside>
+    </div>
+    <footer>
+      仅本机 · 每 3 秒读取一次日志 · Token
+      含缓存读取，不代表扣费或订阅额度。顶部按来源和时间统计，搜索与状态只筛选列表。
+      <details>
+        <summary>查看统计口径及限制</summary>
+        输入指未命中读取缓存的输入。Codex 优先按 token_usage_record
+        统计，缺失时用累计值差分，缓存从输入中拆出，推理不重复加到输出。Antigravity
+        分列累计
+        input_tokens、cache_read_tokens、output_tokens。每个会话只计自身记录，子会话独立列出。时间筛选按调用记录，任务显示最新已知状态。进行中、等待中超过
+        5
+        分钟未更新标记待确认。工具返回和后台任务的结束信号可能缺失。前台概览小图为近
+        24
+        小时对应指标的分布，每小时一格，悬停可看数值。页面只展示本地可读日志，未记录或已清理的数据无法统计。
+      </details>
+    </footer>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      esc = (v) =>
+        String(v ?? "").replace(
+          /[&<>"']/g,
+          (c) => "&#" + c.charCodeAt(0) + ";",
+        );
+    const fmt = (n) => n.toLocaleString("en-US"),
+      short = (n) =>
+        n >= 1e6
+          ? (n / 1e6).toFixed(2) + "M"
+          : n >= 1000
+            ? (n / 1000).toFixed(1) + "K"
+            : fmt(n);
+    const clock = (t) => new Date(t).toTimeString().slice(0, 8),
+      date = (t) =>
+        t ? new Date(t).toLocaleString("sv-SE").slice(5, 16) : "—";
+    let data = { all: [], now: 0, warnings: [] },
+      app = "",
+      sel = "",
+      paused = false,
+      busy = false;
+    const total = (e) => e[2] + e[3] + e[4],
+      sum = (a, fn) => a.reduce((n, e) => n + fn(e), 0);
+    const state = (s) =>
+      ["进行中", "等待中"].includes(s.state) && data.now - s.time > 300000
+        ? "待确认"
+        : s.state;
+    const badge = (s) =>
+      '<span class="status ' +
+      ({
+        进行中: "green",
+        等待中: "amber",
+        待确认: "amber",
+        失败: "red",
+        已取消: "red",
+      }[state(s)] || "") +
+      '">' +
+      esc(state(s)) +
+      "</span>";
+    const source = (s) =>
+      '<b class="' +
+      (s.app === "Antigravity" ? "ag" : "cx") +
+      '">' +
+      s.app +
+      "</b>";
+    const title = (s) =>
+      esc(s.title || (s.parent ? "子会话 · " : "会话 · ") + s.id.slice(-8));
+    const model = (m) =>
+      esc(
+        (m || "未记录")
+          .replace(/-tiered/, "")
+          .replace(/^gemini-4-/, "Gemini ")
+          .replace(/^gemini-/, "Gemini ")
+          .replace(/^claude-/, "")
+          .replace(/5-5/, "5.5")
+          .replace(/-/g, " "),
+      );
+    function chart(ev, fn, color) {
+      const a = Array(24).fill(0);
+      for (let e of ev) {
+        let i = 23 - Math.floor((data.now - e[0]) / 3600000);
+        if (i >= 0 && i < 24) a[i] += fn(e);
+      }
+      let max = Math.max(1, ...a);
+      return (
+        '<svg viewBox="0 0 120 38">' +
+        a
+          .map((n, i) => {
+            let h = n ? Math.max(3, (36 * n) / max) : 2;
+            return (
+              '<rect x="' +
+              i * 5 +
+              '" y="' +
+              (38 - h) +
+              '" width="3.6" height="' +
+              h +
+              '" rx="1.5" fill="' +
+              (n ? color : "#e6e9f3") +
+              '"><title>距今 ' +
+              (23 - i) +
+              "–" +
+              (24 - i) +
+              " 小时 · " +
+              fmt(n) +
+              "</title></rect>"
+            );
+          })
+          .join("") +
+        "</svg>"
+      );
+    }
+
+    function quotaView() {
+      const groups = new Map();
+      for (const item of [
+        ...(data.limits || []),
+        ...(data.google?.rows || []),
+      ]) {
+        let name =
+          item.source + (item.pool === "codex" ? "" : " · " + item.pool);
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(item);
+      }
+      if (!data.limits?.length) groups.set("Codex", []);
+      if (!data.google?.rows?.length) groups.set("Antigravity", []);
+      $("quotas").innerHTML = Array.from(groups, ([name, rows]) => {
+        let html =
+          '<div class="card quota"><div class="row"><b>' +
+          esc(name) +
+          '</b><small class="push">' +
+          (name.startsWith("Codex") ? "日志快照" : "官方 CLI") +
+          "</small></div>";
+        if (!rows.length)
+          html +=
+            "<small>" +
+            esc(
+              name === "Codex"
+                ? "暂无订阅用量记录"
+                : data.google?.message || "等待额度快照",
+            ) +
+            "</small>";
+        for (const r of rows) {
+          const expired = r.reset <= data.now;
+          const value = expired
+            ? "等待新快照"
+            : Number(r.used.toFixed(2)) + "% 已用";
+          html +=
+            '<div class="row"><span>' +
+            esc(r.window) +
+            "</span> <b>" +
+            value +
+            '</b><small class="push">' +
+            date(r.reset) +
+            ' 重置</small></div><div class="meter"><i style="width:' +
+            (expired ? 0 : Math.max(0, Math.min(r.used, 100))) +
+            "%;background:" +
+            (r.used >= 85 ? "#e49529" : "#655ae5") +
+            '"></i></div>';
+        }
+        if (rows.length)
+          html +=
+            "<small>采样 " +
+            date(Math.min(...rows.map((r) => r.at))) +
+            " · " +
+            (name.startsWith("Antigravity") && data.google.message
+              ? esc(data.google.message)
+              : "订阅窗口独立于时间筛选") +
+            "</small>";
+        return html + "</div>";
+      }).join("");
+    }
+
+    function options(id, defaultText, items) {
+      const el = $(id),
+        value = el.value;
+      const values = ["", ...new Set(items)];
+      const key = JSON.stringify(values);
+      if (el.dataset.key === key) return;
+      el.dataset.key = key;
+      el.replaceChildren(...values.map((v) => new Option(v || defaultText, v)));
+      el.value = values.includes(value) ? value : "";
+    }
+    function historyView(from) {
+      if (!$("past").open) return;
+      const q = $("metric").value === "quota";
+      const rows = q
+        ? [...(data.samples || []), ...(data.google?.history || [])]
+            .filter((r) => r.at >= from)
+            .sort((a, b) => b.at - a.at)
+        : data.all.flatMap((s) =>
+            s.events
+              .filter((e) => e[0] >= from)
+              .map((e) => ({
+                source: s.app,
+                at: e[0],
+                model: e[1] || "未记录",
+                e,
+              })),
+          );
+      options("platform", "全部工具", rows.map((r) => r.source).sort());
+      const filtered = rows.filter(
+        (r) => !$("platform").value || r.source === $("platform").value,
+      );
+      const label = (r) => (q ? r.pool + " · " + r.window : r.model);
+      options(
+        "scope",
+        q ? "全部额度池" : "全部模型",
+        filtered.map(label).sort(),
+      );
+      const group = filtered.filter(
+        (r) => !$("scope").value || label(r) === $("scope").value,
+      );
+      let body = [];
+      if (q) {
+        $("historyNote").textContent =
+          "近 90 天 · 每 10 分钟保留最后一次有效采样。不同窗口的百分比独立，记录空缺表示没有快照。";
+        body = group.map((r) => [
+          new Date(r.at).toLocaleString("sv-SE"),
+          r.source,
+          r.pool,
+          r.window,
+          r.used.toFixed(2) + "%",
+          date(r.reset),
+        ]);
+      } else {
+        $("historyNote").textContent =
+          "跟随顶部时间范围，按本机日期统计。工具和模型在这里单独筛选。";
+        const days = new Map();
+        for (const r of group) {
+          const k = new Date(r.at).toLocaleDateString("sv-SE");
+          const a = days.get(k) || [0, 0, 0, 0, 0];
+          a[0]++;
+          a[1] += r.e[2];
+          a[2] += r.e[3];
+          a[3] += r.e[4];
+          a[4] += total(r.e);
+          days.set(k, a);
+        }
+        body = Array.from(days, ([k, a]) => [k, ...a.map(fmt)]).sort((a, b) =>
+          b[0].localeCompare(a[0]),
+        );
+      }
+      const headers = q
+        ? ["采样时间", "工具", "额度池", "周期", "已用", "重置"]
+        : ["日期", "记录数", "非缓存输入", "缓存读取", "输出", "总量"];
+      const html =
+        "<thead><tr>" +
+        headers.map((s) => "<th>" + s + "</th>").join("") +
+        "</tr></thead><tbody>" +
+        body
+          .map(
+            (a) =>
+              "<tr>" +
+              a.map((v) => "<td>" + esc(v) + "</td>").join("") +
+              "</tr>",
+          )
+          .join("") +
+        (body.length ? "" : '<tr><td colspan="6">暂无历史记录</td></tr>') +
+        "</tbody>";
+      if ($("daily").innerHTML !== html) $("daily").innerHTML = html;
+    }
+    $("past").ontoggle = draw;
+    for (const name of ["platform", "scope", "metric"]) $(name).onchange = draw;
+    function draw() {
+      quotaView();
+
+      const hours = +$("range").value,
+        from =
+          hours === 1
+            ? new Date(data.now).setHours(0, 0, 0, 0)
+            : hours
+              ? data.now - hours * 3600000
+              : 0;
+      historyView(from);
+      const all = data.all.map((s) => ({
+        ...s,
+        ev: s.events.filter((e) => e[0] >= from),
+      }));
+      const rows = all
+        .filter((s) => s.app.startsWith(app) && (s.time >= from || s.ev.length))
+        .sort((a, b) => b.time - a.time);
+      const events = rows.flatMap((s) => s.ev),
+        n = sum(events, total),
+        c = sum(events, (e) => e[3]);
+      $("cards").innerHTML = [
+        ["Token 总量", total, rows.length + " 个会话（含子会话）", "#5852e8"],
+        ["非缓存输入", (e) => e[2], "不含缓存读取", "#3685d4"],
+        [
+          "缓存读取",
+          (e) => e[3],
+          "占总量 " + (n ? (100 * c) / n : 0).toFixed(1) + "%",
+          "#10a58a",
+        ],
+        ["输出", (e) => e[4], events.length + " 条用量记录", "#e79b36"],
+      ]
+        .map(
+          ([k, fn, note, color]) =>
+            '<div class="card"><span class="muted"><i class="dot" style="background:' +
+            color +
+            '"></i>' +
+            k +
+            '</span><div class="big" title="' +
+            fmt(sum(events, fn)) +
+            '">' +
+            short(sum(events, fn)) +
+            "</div><small>" +
+            note +
+            "</small>" +
+            chart(events, fn, color) +
+            "</div>",
+        )
+        .join("");
+      const q = $("query").value.toLowerCase(),
+        f = $("filter").value;
+      const list = rows.filter(
+        (s) =>
+          (!f ||
+            f === state(s) ||
+            (f === "已结束" && ["已回复", "已完成"].includes(s.state)) ||
+            (f === "子会话" && s.parent) ||
+            (f === "待确认" && s.state === "未知")) &&
+          [s.title, s.id, s.model, s.project, ...s.ev.map((e) => e[1])]
+            .join(" ")
+            .toLowerCase()
+            .includes(q),
+      );
+      const pick = list.find((s) => s.id === sel) || list[0];
+      sel = pick?.id || "";
+      let top = $("list").scrollTop;
+      $("list").innerHTML =
+        '<div class="line head"><span>会话 / 最近更新</span><span class="headmodel">最近模型</span><span>状态</span><span class="right">Token</span></div>' +
+        list
+          .map(
+            (s) =>
+              '<button class="line ' +
+              (s === pick ? "selected" : "") +
+              '" data-id="' +
+              esc(s.id) +
+              '"><span class="cut"><b class="cut">' +
+              (s.parent ? "↳ " : "") +
+              title(s) +
+              "</b><small>" +
+              source(s) +
+              " · " +
+              date(s.time) +
+              '</small></span><span class="cut headmodel" title="' +
+              esc(s.model) +
+              '">' +
+              model(s.model) +
+              '<small class="cut">' +
+              esc(s.effort || s.project || s.id.slice(-8)) +
+              "</small></span>" +
+              badge(s) +
+              '<b class="right" title="' +
+              fmt(sum(s.ev, total)) +
+              '">' +
+              (s.ev.length ? short(sum(s.ev, total)) : "—") +
+              "</b></button>",
+          )
+          .join("") +
+        (pick ? "" : '<div class="empty">没有匹配的会话</div>');
+      $("list").scrollTop = top;
+      const oldScroll = $("detail").querySelector(".log")?.scrollTop || 0;
+      $("detail").innerHTML = pick
+        ? details(pick, all)
+        : '<div class="empty">选择会话查看用量</div>';
+      if (pick) $("detail").querySelector(".log").scrollTop = oldScroll;
+      $("warn").textContent = data.warnings.join(" · ");
+    }
+    function details(s, all) {
+      const ev = s.ev,
+        n = sum(ev, total),
+        parts = ["非缓存输入", "缓存读取", "输出"],
+        colors = ["#3685d4", "#10a58a", "#e79b36"];
+      const children = all.filter((a) => a.parent === s.id),
+        parent = all.find((a) => a.id === s.parent),
+        tasks = Object.entries(s.tasks);
+      const go = (a, t) =>
+        '<button class="task" data-go="' +
+        esc(a.id) +
+        '"><span class="cut">' +
+        t +
+        " · " +
+        model(a.model) +
+        '</span><small class="push">' +
+        (a.ev.length ? short(sum(a.ev, total)) : "—") +
+        "</small>" +
+        badge(a) +
+        " ›</button>";
+      return (
+        '<div class="part"><div class="row"><h2>会话详情</h2>' +
+        badge(s) +
+        '<span class="push">' +
+        source(s) +
+        '</span></div><div class="title">' +
+        title(s) +
+        '</div><small class="cut">' +
+        esc(s.project) +
+        " " +
+        esc(s.id) +
+        '</small><div class="row"><strong>' +
+        (ev.length ? fmt(n) : "未记录") +
+        '</strong><small>Token · 仅本会话</small></div><div class="meter">' +
+        colors
+          .map(
+            (c, i) =>
+              '<i style="background:' +
+              c +
+              ";width:" +
+              (100 * sum(ev, (e) => e[i + 2])) / (n || 1) +
+              '%"></i>',
+          )
+          .join("") +
+        '</div><div class="stats">' +
+        parts
+          .map(
+            (p, i) =>
+              '<div><small><i class="dot" style="background:' +
+              colors[i] +
+              '"></i>' +
+              p +
+              "</small><br><b>" +
+              (ev.length ? fmt(sum(ev, (e) => e[i + 2])) : "—") +
+              "</b></div>",
+          )
+          .join("") +
+        "</div></div>" +
+        '<div class="part"><h2>模型用量</h2>' +
+        [...new Set(ev.map((e) => e[1]))]
+          .map((m) => {
+            const a = ev.filter((e) => e[1] === m);
+            return (
+              '<div class="row"><span class="cut" title="' +
+              esc(m) +
+              '">' +
+              esc(m || "未记录") +
+              "</span><small>" +
+              a.length +
+              ' 条</small><b class="push">' +
+              fmt(sum(a, total)) +
+              "</b></div>"
+            );
+          })
+          .join("") +
+        (!ev.length ? "<small>暂无用量记录</small>" : "") +
+        "</div>" +
+        '<div class="part"><div class="row"><h2>子任务</h2><small>' +
+        (children.length + tasks.length) +
+        "</small></div>" +
+        (parent ? go(parent, "↑ 父会话") : "") +
+        children.map((a) => go(a, "子会话")).join("") +
+        tasks
+          .map(
+            ([id, t]) =>
+              '<div class="task">' +
+              esc(t.name) +
+              " · " +
+              esc(id) +
+              '<small class="push">' +
+              clock(t.time) +
+              "</small>" +
+              badge(t) +
+              "</div>",
+          )
+          .join("") +
+        (!children.length && !tasks.length
+          ? "<small>未发现关联子任务</small>"
+          : "") +
+        "</div>" +
+        '<div class="part"><div class="row"><h2>最近用量</h2><small class="push">近 30 条 · Token</small></div><div class="log">' +
+        ev
+          .slice(-30)
+          .reverse()
+          .map(
+            (e) =>
+              '<div class="row" title="非缓存输入 ' +
+              fmt(e[2]) +
+              " / 缓存 " +
+              fmt(e[3]) +
+              " / 输出 " +
+              fmt(e[4]) +
+              '"><small>' +
+              date(e[0]) +
+              ":" +
+              clock(e[0]).slice(-2) +
+              '</small><span class="cut">' +
+              model(e[1]) +
+              '</span><b class="push">' +
+              fmt(total(e)) +
+              "</b></div>",
+          )
+          .join("") +
+        "</div></div>"
+      );
+    }
+    function tab(v) {
+      app = v;
+      document
+        .querySelectorAll("[data-app]")
+        .forEach((b) => b.classList.toggle("on", b.dataset.app === v));
+    }
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-app")) tab(b.dataset.app);
+      else if (b.dataset.id) sel = b.dataset.id;
+      else if (b.dataset.go) {
+        sel = b.dataset.go;
+        tab("");
+        $("range").value = "0";
+        $("query").value = $("filter").value = "";
+      } else return;
+      draw();
+      if (b.dataset.go)
+        $("list")
+          .querySelector(".selected")
+          ?.scrollIntoView({ block: "nearest" });
+      if (innerWidth < 1081 && b.dataset.id) $("detail").scrollIntoView();
+    });
+    for (let id of ["query", "filter", "range"]) $(id).oninput = draw;
+    async function update() {
+      if (paused || busy) return;
+      busy = true;
+      try {
+        const r = await fetch("/api", {
+          headers: { "X-AgentPulse": "1" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!r.ok) throw Error();
+        data = await r.json();
+        if (paused) return;
+        draw();
+        $("stamp").textContent = clock(data.now);
+        $("live").textContent = "● 实时";
+        $("live").className = "green status";
+      } catch {
+        $("live").textContent = "连接中断";
+        $("live").className = "red status";
+      } finally {
+        busy = false;
+      }
+    }
+    $("pause").onclick = () => {
+      paused = !paused;
+      $("pause").textContent = paused ? "恢复刷新" : "暂停刷新";
+      $("live").textContent = paused ? "已暂停" : "连接中";
+      if (!paused) update();
+    };
+    update();
+    setInterval(update, 3000);
+  </script>
+</html>
