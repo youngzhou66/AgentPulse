@@ -182,3 +182,46 @@ assert.deepEqual(
   [2, 3],
 );
 assert.equal(quota.compact([snap], 91 * 86400000).length, 0);
+const dsh = require("./deepseek.cjs");
+const zlib = require("node:zlib");
+const peakTime = Date.parse("2026-12-22T09:00:00+08:00");
+const quote = (time, provider = "deepseek-official") =>
+  dsh.price(provider, "deepseek-flash", time, 1e6, 1e6, 1e6);
+assert.equal(quote(peakTime), 10.04);
+assert.equal(quote(peakTime - 1), 5.02);
+assert.equal(quote(peakTime + 3 * 3600000), 5.02);
+assert.equal(quote(Date.parse("2026-10-01T09:30:00+08:00")), 5.02);
+assert.equal(quote(peakTime, "proxy"), null);
+if (zlib.zstdCompressSync) {
+  const frame = (x) =>
+    zlib.zstdCompressSync(Buffer.from(JSON.stringify(x) + "\n"));
+  const header = frame({
+    type: "request/context",
+    data: { model: "deepseek-flash", provider: "deepseek-official" },
+  });
+  const message = frame({
+    time: peakTime,
+    type: "assistant/message",
+    data: {
+      usage: {
+        inputTokens: 7,
+        outputTokens: 2,
+        cacheReadTokens: 3,
+        totalTokens: 12,
+      },
+      message: "synthetic",
+    },
+  });
+  const session = fresh("a", "DeepSeek");
+  const cut = Buffer.concat([header, message.subarray(0, 6)]);
+  assert.equal(dsh.frames(session, cut), header.length);
+  assert.equal(session.events.length, 0);
+  assert.equal(dsh.frames(session, message), message.length);
+  assert.deepEqual(session.events[0].slice(2, 5), [7, 3, 2]);
+  const fork = { ...session, id: "b" };
+  dsh.unique([fork, session]);
+  assert.equal(fork.duplicates, 1);
+  assert.equal(session.events.length, 1);
+  assert.equal(session.events[0].length, 6);
+  console.log("DeepSeek frame, deduplication and pricing checks passed");
+}

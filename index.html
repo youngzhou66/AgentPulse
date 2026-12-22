@@ -440,12 +440,38 @@
       gap: 12px;
       margin-top: 14px;
     }
+    .quota-heading {
+      margin-top: 20px;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
+    .quota .balance {
+      font-size: 16px;
+      letter-spacing: -0.3px;
+    }
+    .quota .pool {
+      font-size: 15px;
+    }
+    .quota .meter {
+      background: #edf0f5;
+    }
+    .quota .stamp {
+      border-top: 1px solid #eef0f5;
+      padding-top: 8px;
+      margin-top: 12px;
+    }
+    .quota .stale {
+      color: #9d480e;
+      background: #fff3df;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
     .quota {
       padding: 14px 18px;
     }
     .quota .meter {
-      margin: 6px 0;
-      height: 5px;
+      margin: 5px 0 10px;
+      height: 7px;
     }
     .quota .row {
       margin-top: 7px;
@@ -456,7 +482,7 @@
       font-size: 13px;
     }
     .quota small {
-      font-size: 11px;
+      font-size: 12px;
     }
     .quota .row:first-child {
       margin: 0 0 10px;
@@ -504,6 +530,30 @@
     .history select {
       max-width: 100%;
     }
+
+    #spend:not(:empty) {
+      margin-top: 12px;
+      border: 1px solid #dfe4f5;
+      background: #f0f3ff;
+      border-radius: 12px;
+      padding: 12px 18px;
+    }
+    #spend .row {
+      flex-wrap: wrap;
+    }
+    #spend strong {
+      color: #4338ca;
+    }
+    #spend summary {
+      font-size: 12px;
+      color: #56529b;
+    }
+    #spend details {
+      margin-top: 5px;
+    }
+    .ds {
+      color: #315ad7;
+    }
   </style>
   <header>
     <div class="top">
@@ -524,9 +574,9 @@
   </header>
   <main>
     <div class="bar">
-      <h1>用量概览</h1>
+      <h1>Token 用量</h1>
       <div class="row">
-        <small>统计范围</small
+        <small>Token 统计范围</small
         ><select id="range">
           <option value="0">全部记录</option>
           <option value="1">今天</option>
@@ -537,6 +587,11 @@
     </div>
     <div id="warn"></div>
     <div class="cards" id="cards"></div>
+    <div id="spend"></div>
+    <div class="row quota-heading">
+      <h2>订阅剩余额度</h2>
+      <small>按账号额度池展示 · 不随工具或时间筛选变化</small>
+    </div>
     <div id="quotas"></div>
 
     <details class="history" id="past">
@@ -557,6 +612,7 @@
           <button data-app="" class="on">全部会话</button
           ><button data-app="Antigravity">Antigravity</button
           ><button data-app="Codex">Codex</button
+          ><button data-app="DeepSeek">DeepSeek</button
           ><input
             class="push"
             id="query"
@@ -602,11 +658,13 @@
         );
     const fmt = (n) => n.toLocaleString("en-US"),
       short = (n) =>
-        n >= 1e6
-          ? (n / 1e6).toFixed(2) + "M"
-          : n >= 1000
-            ? (n / 1000).toFixed(1) + "K"
-            : fmt(n);
+        n >= 1e9
+          ? (n / 1e9).toFixed(2) + "B"
+          : n >= 1e6
+            ? (n / 1e6).toFixed(2) + "M"
+            : n >= 1000
+              ? (n / 1000).toFixed(1) + "K"
+              : fmt(n);
     const clock = (t) => new Date(t).toTimeString().slice(0, 8),
       date = (t) =>
         t ? new Date(t).toLocaleString("sv-SE").slice(5, 16) : "—";
@@ -635,7 +693,7 @@
       "</span>";
     const source = (s) =>
       '<b class="' +
-      (s.app === "Antigravity" ? "ag" : "cx") +
+      (s.app === "DeepSeek" ? "ds" : s.app === "Antigravity" ? "ag" : "cx") +
       '">' +
       s.app +
       "</b>";
@@ -699,53 +757,107 @@
       }
       if (!data.limits?.length) groups.set("Codex", []);
       if (!data.google?.rows?.length) groups.set("Antigravity", []);
+
+      const order = (w) => (w === "5 小时" ? 0 : w === "每周" ? 1 : 2);
+      const pct = (v) =>
+        v > 0 && v < 0.01
+          ? "&lt;0.01%"
+          : v < 100 && v > 99.99
+            ? "&gt;99.99%"
+            : Number(v.toFixed(2)) + "%";
       $("quotas").innerHTML = Array.from(groups, ([name, rows]) => {
+        const google = name.startsWith("Antigravity");
+        const pool = name
+          .replace("Gemini Models", "Gemini 共享池")
+          .replace("Claude and GPT models", "Claude / GPT 共享池");
         let html =
-          '<div class="card quota"><div class="row"><b>' +
-          esc(name) +
+          '<div class="card quota"><div class="row"><b class="pool">' +
+          esc(pool) +
           '</b><small class="push">' +
-          (name.startsWith("Codex") ? "日志快照" : "官方 CLI") +
+          (google ? "官方 CLI" : "本地日志") +
           "</small></div>";
         if (!rows.length)
-          html +=
+          return (
+            html +
             "<small>" +
             esc(
-              name === "Codex"
-                ? "暂无订阅用量记录"
-                : data.google?.message || "等待额度快照",
+              google
+                ? data.google?.message || "等待额度快照"
+                : "暂无订阅用量记录",
             ) +
-            "</small>";
+            "</small></div>"
+          );
+        rows.sort((a, b) => order(a.window) - order(b.window));
         for (const r of rows) {
-          const expired = r.reset <= data.now;
-          const value = expired
-            ? "等待新快照"
-            : Number(r.used.toFixed(2)) + "% 已用";
+          const label =
+            r.window === "每周"
+              ? "周额度"
+              : r.window === "5 小时"
+                ? "5 小时额度"
+                : r.window;
+          const left = 100 - r.used;
+          const color =
+            left <= 10 ? "#c43c38" : left <= 25 ? "#b55b0a" : "#087d70";
+          html += '<div class="row"><b>' + esc(label) + "</b>";
+          if (
+            !Number.isFinite(left) ||
+            !Number.isFinite(r.reset) ||
+            r.reset <= data.now ||
+            left < 0 ||
+            left > 100
+          ) {
+            html +=
+              '<small class="push">' +
+              (r.reset <= data.now
+                ? "已到重置时间，等待新快照"
+                : "暂无有效数据") +
+              "</small></div>";
+            continue;
+          }
+          const reset =
+            new Date(r.reset).toDateString() ===
+            new Date(data.now).toDateString()
+              ? "今天 " + clock(r.reset).slice(0, 5)
+              : date(r.reset);
           html +=
-            '<div class="row"><span>' +
-            esc(r.window) +
-            "</span> <b>" +
-            value +
-            '</b><small class="push">' +
-            date(r.reset) +
-            ' 重置</small></div><div class="meter"><i style="width:' +
-            (expired ? 0 : Math.max(0, Math.min(r.used, 100))) +
+            '<b class="balance" style="color:' +
+            color +
+            '">剩余 ' +
+            pct(left) +
+            "</b><small>已用 " +
+            pct(r.used) +
+            '</small><small class="push">' +
+            reset +
+            ' 重置</small></div><div class="meter" role="meter" aria-label="' +
+            esc(label) +
+            '剩余百分比" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
+            left +
+            '"><i style="width:' +
+            left +
             "%;background:" +
-            (r.used >= 85 ? "#e49529" : "#655ae5") +
+            color +
             '"></i></div>';
         }
-        if (rows.length)
-          html +=
-            "<small>采样 " +
-            date(Math.min(...rows.map((r) => r.at))) +
-            " · " +
-            (name.startsWith("Antigravity") && data.google.message
-              ? esc(data.google.message)
-              : "订阅窗口独立于时间筛选") +
-            "</small>";
-        return html + "</div>";
+        const msg = google ? data.google?.message : "";
+        const note = msg?.includes("更新失败")
+          ? "刷新失败 · 显示上次快照"
+          : msg;
+        return (
+          html +
+          '<div class="row stamp"><small>快照 ' +
+          date(Math.min(...rows.map((r) => r.at))) +
+          "</small>" +
+          (note
+            ? '<small class="stale push" title="' +
+              esc(msg) +
+              '">' +
+              esc(note) +
+              "</small>"
+            : "") +
+          "</div></div>"
+        );
       }).join("");
     }
-
     function options(id, defaultText, items) {
       const el = $(id),
         value = el.value;
@@ -800,11 +912,12 @@
         ]);
       } else {
         $("historyNote").textContent =
-          "跟随顶部时间范围，按本机日期统计。工具和模型在这里单独筛选。";
+          "按本机日期统计，工具和模型单独筛选。* 表示部分记录未计价。";
         const days = new Map();
         for (const r of group) {
           const k = new Date(r.at).toLocaleDateString("sv-SE");
-          const a = days.get(k) || [0, 0, 0, 0, 0];
+          const a = days.get(k) || [0, 0, 0, 0, 0, []];
+          if (r.source === "DeepSeek") a[5].push(r.e);
           a[0]++;
           a[1] += r.e[2];
           a[2] += r.e[3];
@@ -812,13 +925,23 @@
           a[4] += total(r.e);
           days.set(k, a);
         }
-        body = Array.from(days, ([k, a]) => [k, ...a.map(fmt)]).sort((a, b) =>
-          b[0].localeCompare(a[0]),
-        );
+        body = Array.from(days, ([k, a]) => [
+          k,
+          ...a.slice(0, 5).map(fmt),
+          a[5].length ? cost(a[5]) : "—",
+        ]).sort((a, b) => b[0].localeCompare(a[0]));
       }
       const headers = q
         ? ["采样时间", "工具", "额度池", "周期", "已用", "重置"]
-        : ["日期", "记录数", "非缓存输入", "缓存读取", "输出", "总量"];
+        : [
+            "日期",
+            "记录数",
+            "非缓存输入",
+            "缓存读取",
+            "输出",
+            "总量",
+            "DeepSeek 估算",
+          ];
       const html =
         "<thead><tr>" +
         headers.map((s) => "<th>" + s + "</th>").join("") +
@@ -831,12 +954,57 @@
               "</tr>",
           )
           .join("") +
-        (body.length ? "" : '<tr><td colspan="6">暂无历史记录</td></tr>') +
+        (body.length ? "" : '<tr><td colspan="7">暂无历史记录</td></tr>') +
         "</tbody>";
       if ($("daily").innerHTML !== html) $("daily").innerHTML = html;
     }
     $("past").ontoggle = draw;
     for (const name of ["platform", "scope", "metric"]) $(name).onchange = draw;
+
+    function money(v) {
+      return v > 0 && v < 0.0001 ? "＜¥0.0001" : "¥" + v.toFixed(v < 1 ? 4 : 2);
+    }
+    function cost(list) {
+      const priced = list.filter((e) => Number.isFinite(e[5]));
+      return priced.length
+        ? money(sum(priced, (e) => e[5])) +
+            (priced.length < list.length ? " *" : "")
+        : "未计价";
+    }
+    function spending(rows) {
+      const list = rows
+        .filter((s) => s.app === "DeepSeek")
+        .flatMap((s) => s.ev);
+      const panel = $("spend");
+      if (!list.length) {
+        panel.innerHTML = "";
+        delete panel.dataset.summary;
+        return;
+      }
+      const priced = list.filter((e) => Number.isFinite(e[5]));
+      const open = panel.querySelector("details")?.open;
+      const note =
+        '<div class="row"><b>DeepSeek 桌面端 · API 估算</b><strong>' +
+        cost(list) +
+        "</strong><small>已计价 " +
+        fmt(priced.length) +
+        " 条 · " +
+        short(sum(priced, total)) +
+        ' Token</small><small class="push">未计价 ' +
+        fmt(list.length - priced.length) +
+        " 条 · " +
+        short(sum(list, total) - sum(priced, total)) +
+        " Token</small></div>";
+      const body =
+        note +
+        "<details " +
+        (open ? "open" : "") +
+        "><summary>计价依据 · 按公开价折算，非实际账单</summary><p>仅对可识别的 DeepSeek 官方渠道估算。星号表示部分调用未计价。第三方路由、折扣、赠金和独立工具费不计入金额。历史记录统一使用 2026-12-22 价表。</p><small>每百万 Token 的高峰价（非缓存输入 / 缓存读取 / 输出）为 Flash ¥2 / ¥0.04 / ¥8，Pro ¥9 / ¥0.30 / ¥27。北京时间工作日 09–12 时和 14–18 时以外半价，按周一到周五并排除 2026 放假日期估算。</small></details>";
+      if (panel.dataset.summary !== note) {
+        panel.dataset.summary = note;
+        panel.innerHTML = body;
+      }
+    }
     function draw() {
       quotaView();
 
@@ -855,6 +1023,7 @@
       const rows = all
         .filter((s) => s.app.startsWith(app) && (s.time >= from || s.ev.length))
         .sort((a, b) => b.time - a.time);
+      spending(rows);
       const events = rows.flatMap((s) => s.ev),
         n = sum(events, total),
         c = sum(events, (e) => e[3]);
@@ -931,6 +1100,9 @@
               fmt(sum(s.ev, total)) +
               '">' +
               (s.ev.length ? short(sum(s.ev, total)) : "—") +
+              (s.app === "DeepSeek" && s.ev.length
+                ? '<small class="cut">' + cost(s.ev) + "</small>"
+                : "") +
               "</b></button>",
           )
           .join("") +
@@ -1002,6 +1174,14 @@
           .join("") +
         "</div></div>" +
         '<div class="part"><h2>模型用量</h2>' +
+        (s.app === "DeepSeek"
+          ? "<small>本会话 API 估算 " +
+            cost(ev) +
+            (s.duplicates
+              ? " · 会话累计剔除 " + s.duplicates + " 条重复记录"
+              : "") +
+            "</small>"
+          : "") +
         [...new Set(ev.map((e) => e[1]))]
           .map((m) => {
             const a = ev.filter((e) => e[1] === m);
@@ -1014,6 +1194,9 @@
               a.length +
               ' 条</small><b class="push">' +
               fmt(sum(a, total)) +
+              (s.app === "DeepSeek"
+                ? "<br><small>" + cost(a) + "</small>"
+                : "") +
               "</b></div>"
             );
           })

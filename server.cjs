@@ -1,3 +1,4 @@
+const dsh = require("./deepseek.cjs");
 const quota = require("./quota.cjs");
 const fs = require("node:fs"),
   path = require("node:path"),
@@ -8,6 +9,7 @@ const join = path.join,
   host = "127.0.0.1",
   cache = new Map();
 const roots = [
+  ["DeepSeek", join(home, ".dsh", "sessions")],
   ["Antigravity", join(home, ".gemini", "antigravity", "brain")],
   ["Codex", join(home, ".codex", "sessions")],
   [
@@ -197,18 +199,20 @@ function parse(file, app) {
     fs.closeSync(fd);
   }
   let end = 0;
-  for (let i = 0; i < n;) {
-    let j = buf.indexOf(10, i);
-    if (j < 0) j = n;
-    try {
-      if (j > i) (isAg ? ag : cod)(s, JSON.parse(buf.toString("utf8", i, j)));
-    } catch {
-      if (j === n) break;
-      s.errors++;
+  if (app === "DeepSeek") end = dsh.frames(s, buf.subarray(0, n));
+  else
+    for (let i = 0; i < n;) {
+      let j = buf.indexOf(10, i);
+      if (j < 0) j = n;
+      try {
+        if (j > i) (isAg ? ag : cod)(s, JSON.parse(buf.toString("utf8", i, j)));
+      } catch {
+        if (j === n) break;
+        s.errors++;
+      }
+      end = Math.min(n, j + 1);
+      i = j + 1;
     }
-    end = Math.min(n, j + 1);
-    i = j + 1;
-  }
   cache.set(file, {
     s,
     size: start + n,
@@ -224,7 +228,8 @@ function snapshot() {
     files = new Set();
   for (let [app, dir] of roots) {
     if (!fs.existsSync(dir)) {
-      if (app !== "Codex ②") warnings.push(app + " 目录不存在");
+      if (app !== "Codex ②" && app !== "DeepSeek")
+        warnings.push(app + " 目录不存在");
       continue;
     }
     try {
@@ -238,7 +243,11 @@ function snapshot() {
               .filter((f) => fs.existsSync(f))
           : fs
               .readdirSync(dir, { recursive: true })
-              .filter((f) => /rollout-.*\.jsonl$/.test(path.basename(f)))
+              .filter((f) =>
+                app === "DeepSeek"
+                  ? path.basename(f) === "session.v4.jsonl.zstd"
+                  : /rollout-.*\.jsonl$/.test(path.basename(f)),
+              )
               .map((f) => join(dir, f));
       for (let f of list)
         try {
@@ -257,6 +266,7 @@ function snapshot() {
       warnings.push(app + " 目录读取失败");
     }
   }
+  dsh.unique(all);
   for (const f of cache.keys()) if (!files.has(f)) cache.delete(f);
   for (const s of all)
     for (const id of s.children) {
