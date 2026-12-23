@@ -289,7 +289,8 @@ if (require.main === module) {
   const server = http.createServer((req, res) => {
     if (
       req.headers.host !== host + ":" + port ||
-      req.method !== "GET" ||
+      (req.method !== "GET" &&
+        !(req.method === "POST" && req.url === "/api/quota/refresh")) ||
       ["cross-site", "same-site"].includes(req.headers["sec-fetch-site"])
     )
       return res.writeHead(403).end();
@@ -299,6 +300,19 @@ if (require.main === module) {
       "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
     );
     res.setHeader("X-Content-Type-Options", "nosniff");
+    if (req.method === "POST") {
+      if (
+        req.headers.origin !== "http://" + host + ":" + port ||
+        req.headers["x-agentpulse"] !== "1"
+      )
+        return res.writeHead(403).end();
+      const m = req.headers["x-refresh-mode"];
+      if (!["manual", "15", "30", "60"].includes(m))
+        return res.writeHead(400).end();
+      return res
+        .writeHead(200, { "Content-Type": "application/json" })
+        .end(JSON.stringify(usage(m === "manual" ? m : Number(m))));
+    }
     if (req.url === "/api" && req.headers["x-agentpulse"] === "1")
       return res
         .writeHead(200, { "Content-Type": "application/json" })

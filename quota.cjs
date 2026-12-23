@@ -59,31 +59,47 @@ function googleRows(result, at) {
     }),
   );
 }
-function googleUsage() {
+function googleUsage({
+  run = execFile,
+  now = Date.now,
+  load = readHistory,
+  save = saveHistory,
+} = {}) {
   const location =
     process.env.AGENTPULSE_AGY ||
     (process.platform === "win32" && process.env.LOCALAPPDATA
       ? path.join(process.env.LOCALAPPDATA, "agy", "bin", "agy.exe")
       : "");
 
-  const history = readHistory();
+  const history = load();
   let state = {
       rows: latest([{ app: "Antigravity", limits: history }]),
       history,
-      message: "正在获取额度…",
+      message: history.length ? "" : "未采样，点击刷新反重力额度",
     },
-    next = 0;
-  return () => {
-    if (process.env.AGENTPULSE_OFFLINE === "1")
-      return { rows: [], message: "离线模式，未调用额度接口" };
-    if (!path.isAbsolute(location) || !fs.existsSync(location))
-      return {
-        rows: [],
-        message: "未找到 agy。配置 AGENTPULSE_AGY 为 CLI 绝对路径。",
-      };
-    if (Date.now() >= next) {
-      next = Date.now() + 120000;
-      execFile(
+    lastAttempt = null,
+    running = false;
+  return (mode = "read") => {
+    const blocked =
+      process.env.AGENTPULSE_OFFLINE === "1"
+        ? "离线模式，仅显示本地快照"
+        : !path.isAbsolute(location) || !fs.existsSync(location)
+          ? "未找到 agy，请配置 AGENTPULSE_AGY"
+          : "";
+    const interval = [15, 30, 60].includes(mode)
+      ? mode * 60000
+      : mode === "manual"
+        ? 120000
+        : null;
+    if (
+      !blocked &&
+      !running &&
+      interval !== null &&
+      (lastAttempt === null || now() - lastAttempt >= interval)
+    ) {
+      running = true;
+      lastAttempt = now();
+      run(
         location,
         ["usage", "--json"],
         {
@@ -92,16 +108,17 @@ function googleUsage() {
           cwd: require("node:os").homedir(),
         },
         (err, stdout) => {
+          running = false;
           try {
-            const rows = err ? [] : googleRows(JSON.parse(stdout), Date.now());
+            const rows = err ? [] : googleRows(JSON.parse(stdout), now());
             if (rows.length) {
               state = {
                 rows,
-                history: compact([...state.history, ...rows], Date.now()),
+                history: compact([...state.history, ...rows], now()),
                 message: "",
               };
               try {
-                saveHistory(state.history);
+                save(state.history);
               } catch {
                 state.message = "额度历史保存失败";
               }
@@ -109,12 +126,18 @@ function googleUsage() {
               return;
             }
           } catch {}
-          next = Date.now() + 120000;
+
           state.message = "更新失败，请检查 agy usage 和登录状态";
         },
       );
     }
-    return state;
+    return {
+      ...state,
+      running,
+      blocked: !!blocked,
+      lastAttempt,
+      message: blocked || (running ? "正在刷新…" : state.message),
+    };
   };
 }
 module.exports = { codexLimits, latest, googleRows, googleUsage };

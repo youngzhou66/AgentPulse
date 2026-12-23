@@ -1,6 +1,6 @@
 # 交接记录
 
-当前版本 v0.2.1。仓库根目录运行 node check.cjs 和 node server.cjs。Start.cmd 负责 Windows 启动及重复打开。index.html 为单页界面，server.cjs 负责日志增量读取和只读 HTTP 服务，quota.cjs 负责两种快照来源。服务默认端口 47631。
+当前版本 v0.2.2。仓库根目录运行 node check.cjs 和 node server.cjs。Start.cmd 负责 Windows 启动及重复打开。index.html 为单页界面，server.cjs 负责日志增量读取和只读 HTTP 服务，quota.cjs 负责两种快照来源。服务默认端口 47631。
 
 下次优先实现 0.3。先给每个来源补合成的多轮日志，再按用户轮次拆分事件。子任务在父任务下一轮才结束时仍归发起轮，找不到关联时单列。校验各轮次用量加未归属用量等于会话总量。避免在 API 响应里加入聊天正文或命令内容。
 
@@ -8,3 +8,5 @@
 历史视图在 index.html 的 historyView。quota.cjs 对近 90 天的额度快照去重。CLI 偶发 EOF 时保留上次成功值与时间，优先复查官方命令，不猜测账户状态。
 
 DeepSeek 桌面端由 deepseek.cjs 处理。详见 docs/DEEPSEEK.md。仅按官方公开价估算，没有云账单或第三方价格。扩展定价时坚持按渠道和模型判断，保留未计价状态。Windows Node 24 已检查多帧解压、空目录、时段边界、历史筛选和窄屏。
+
+反重力改用本地快照优先，只有同源 POST /api/quota/refresh 触发 CLI。保持普通读取无联网副作用。已用模拟 CLI 和浏览器时钟验证默认关闭、手动、30 分钟和关闭开关，未触发真实额度请求。

@@ -225,3 +225,58 @@ if (zlib.zstdCompressSync) {
   assert.equal(session.events[0].length, 6);
   console.log("DeepSeek frame, deduplication and pricing checks passed");
 }
+const oldAg = process.env.AGENTPULSE_AGY,
+  oldMode = process.env.AGENTPULSE_OFFLINE;
+try {
+  process.env.AGENTPULSE_AGY = process.execPath;
+  delete process.env.AGENTPULSE_OFFLINE;
+  let tick = 1000,
+    calls = 0,
+    finish;
+  const usage = quota.googleUsage({
+    now: () => tick,
+    load: () => [],
+    save: () => {},
+    run: (_, args, opt, cb) => {
+      assert.deepEqual(args, ["usage", "--json"]);
+      calls++;
+      finish = cb;
+    },
+  });
+  for (let i = 0; i < 1000; i++) {
+    tick += 3000;
+    usage();
+  }
+  assert.equal(calls, 0);
+  assert.equal(usage("manual").running, true);
+  usage("manual");
+  assert.equal(calls, 1);
+  finish(null, JSON.stringify(mock));
+  assert.equal(usage().rows.length, 2);
+  usage("manual");
+  assert.equal(calls, 1);
+  tick += 1799999;
+  usage(30);
+  assert.equal(calls, 1);
+  tick++;
+  usage(30);
+  assert.equal(calls, 2);
+  finish(new Error("offline"));
+  tick += 86400000;
+  assert.equal(usage().rows.length, 2);
+  assert.equal(calls, 2);
+  process.env.AGENTPULSE_OFFLINE = "1";
+  assert.equal(usage("manual").blocked, true);
+  assert.equal(calls, 2);
+  console.log(
+    "Manual, opt-in schedule, cached fallback and offline checks passed",
+  );
+} finally {
+  for (const [key, v] of Object.entries({
+    AGENTPULSE_AGY: oldAg,
+    AGENTPULSE_OFFLINE: oldMode,
+  })) {
+    if (v === undefined) delete process.env[key];
+    else process.env[key] = v;
+  }
+}

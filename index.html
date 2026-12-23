@@ -554,6 +554,31 @@
     .ds {
       color: #315ad7;
     }
+
+    .quota-controls {
+      margin-top: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .quota-controls label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    #autoQuota {
+      width: 16px;
+      height: 16px;
+      accent-color: #5346e5;
+    }
+    #refreshQuota {
+      color: #463acf;
+      font-weight: 600;
+    }
+    .quota-controls :disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
   </style>
   <header>
     <div class="top">
@@ -591,6 +616,18 @@
     <div class="row quota-heading">
       <h2>订阅剩余额度</h2>
       <small>按账号额度池展示 · 不随工具或时间筛选变化</small>
+    </div>
+    <div class="row quota-controls">
+      <button id="refreshQuota" disabled>刷新反重力额度</button>
+      <label><input type="checkbox" id="autoQuota" />自动刷新</label>
+      <select id="quotaPeriod" aria-label="反重力自动刷新间隔" disabled>
+        <option value="15">每 15 分钟</option>
+        <option value="30" selected>每 30 分钟</option>
+        <option value="60">每 60 分钟</option>
+      </select>
+      <small id="quotaNote" role="status"
+        >默认只读本地快照 · 刷新将通过官方 CLI 联网</small
+      >
     </div>
     <div id="quotas"></div>
 
@@ -744,7 +781,116 @@
       );
     }
 
+    const prefKey = "agentpulse.agy.v1";
+    let pending = false,
+      nextCheck = 0;
+    function readPref() {
+      let p = {};
+      try {
+        p = JSON.parse(localStorage.getItem(prefKey)) || {};
+      } catch {}
+      $("autoQuota").checked = p.auto === true;
+      $("quotaPeriod").value = ["15", "30", "60"].includes(p.period)
+        ? p.period
+        : "30";
+      nextCheck = Number.isFinite(p.next) ? p.next : 0;
+    }
+    function remember() {
+      try {
+        localStorage.setItem(
+          prefKey,
+          JSON.stringify({
+            auto: $("autoQuota").checked,
+            period: $("quotaPeriod").value,
+            next: nextCheck,
+          }),
+        );
+      } catch {}
+    }
+    function schedule() {
+      nextCheck = Date.now() + Number($("quotaPeriod").value) * 60000;
+      remember();
+    }
+    function quotaControls() {
+      const g = data.google || {},
+        auto = $("autoQuota").checked;
+      const delay =
+        g.lastAttempt == null
+          ? 0
+          : Math.ceil((g.lastAttempt + 120000 - Date.now()) / 1000);
+      $("refreshQuota").disabled = !!(
+        paused ||
+        pending ||
+        g.blocked ||
+        g.running ||
+        delay > 0 ||
+        !data.google
+      );
+      $("refreshQuota").textContent =
+        pending || g.running
+          ? "正在刷新…"
+          : delay > 0
+            ? "刷新冷却 " + delay + " 秒"
+            : "刷新反重力额度";
+      $("autoQuota").disabled = !!g.blocked;
+      $("quotaPeriod").disabled = !auto || !!g.blocked;
+      $("quotaNote").textContent = g.blocked
+        ? g.message
+        : paused
+          ? "已暂停"
+          : auto
+            ? "官方 CLI 联网 · 仅当前台可见时刷新 · 下次 " + clock(nextCheck)
+            : "仅显示本地快照 · 点击刷新将通过官方 CLI 联网";
+    }
+    async function refreshQuota(manual) {
+      if (paused || pending || data.google?.blocked || data.google?.running)
+        return;
+      if (
+        !manual &&
+        (!$("autoQuota").checked ||
+          document.hidden ||
+          !nextCheck ||
+          Date.now() < nextCheck)
+      )
+        return;
+      if ($("autoQuota").checked) schedule();
+      pending = true;
+      quotaControls();
+      try {
+        const result = await fetch("/api/quota/refresh", {
+          method: "POST",
+          headers: {
+            "X-AgentPulse": "1",
+            "X-Refresh-Mode": manual ? "manual" : $("quotaPeriod").value,
+          },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!result.ok) throw Error();
+        data.google = await result.json();
+        quotaView();
+      } catch {
+        $("quotaNote").textContent = "本地刷新请求失败";
+        $("live").textContent = "刷新请求失败";
+      } finally {
+        pending = false;
+        quotaControls();
+      }
+    }
+    readPref();
+    $("refreshQuota").onclick = () => refreshQuota(true);
+    $("autoQuota").onchange = $("quotaPeriod").onchange = () => {
+      schedule();
+      quotaControls();
+    };
+    window.addEventListener("storage", (e) => {
+      if (e.key === prefKey || e.key === null) {
+        readPref();
+        quotaControls();
+      }
+    });
     function quotaView() {
+      quotaControls();
+
       const groups = new Map();
       for (const item of [
         ...(data.limits || []),
@@ -1288,6 +1434,7 @@
         if (!r.ok) throw Error();
         data = await r.json();
         if (paused) return;
+        refreshQuota(false);
         draw();
         $("stamp").textContent = clock(data.now);
         $("live").textContent = "● 实时";
@@ -1303,6 +1450,7 @@
       paused = !paused;
       $("pause").textContent = paused ? "恢复刷新" : "暂停刷新";
       $("live").textContent = paused ? "已暂停" : "连接中";
+      quotaControls();
       if (!paused) update();
     };
     update();
